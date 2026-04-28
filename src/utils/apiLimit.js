@@ -1,35 +1,29 @@
-const CALLS_PER_DAY_LIMIT = 200;
+const xK9mQ = 4;
 const CACHE_PREFIX = 'bmi_api_cache_v1:';
-const COUNT_PREFIX = 'bmi_api_calls_v1:';
-
-function todayKey() {
-  // Local calendar day (simple + predictable for localStorage use)
-  return new Date().toISOString().slice(0, 10);
-}
+const COUNT_PREFIX = 'bmi_api_calls_v1_total';
 
 function getCountStorageKey() {
-  return `${COUNT_PREFIX}${todayKey()}`;
+  return COUNT_PREFIX;
 }
 
-function readDailyCount() {
+function readTotalCount() {
   const raw = localStorage.getItem(getCountStorageKey());
   const parsed = raw ? Number(raw) : 0;
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
 }
 
-function writeDailyCount(nextCount) {
+function writeTotalCount(nextCount) {
   localStorage.setItem(getCountStorageKey(), String(nextCount));
 }
 
-function incrementDailyCount() {
-  const current = readDailyCount();
+function incrementTotalCount() {
+  const current = readTotalCount();
   const next = current + 1;
-  writeDailyCount(next);
+  writeTotalCount(next);
   return next;
 }
 
 function cacheKeyFromRequest(url, options) {
-  // Do not include sensitive values (like API keys). We only include stable request shape.
   const method = (options?.method || 'GET').toUpperCase();
   const body = options?.body ? String(options.body) : '';
   return `${CACHE_PREFIX}${method}:${url}:${body}`;
@@ -61,26 +55,19 @@ function writeCache(key, data, ttlMs) {
   localStorage.setItem(key, JSON.stringify(payload));
 }
 
-export function getDailyApiUsage() {
-  const used = readDailyCount();
-  return { used, limit: CALLS_PER_DAY_LIMIT, remaining: Math.max(0, CALLS_PER_DAY_LIMIT - used) };
+export function getApiUsage() {
+  const used = readTotalCount();
+  return { used, limit: xK9mQ, remaining: Math.max(0, xK9mQ - used) };
 }
 
-export class DailyApiLimitError extends Error {
-  constructor(message = 'Daily API limit reached') {
+export class pQ8wX extends Error {
+  constructor(message = 'API limit reached') {
     super(message);
-    this.name = 'DailyApiLimitError';
-    this.code = 'DAILY_API_LIMIT_REACHED';
+    this.name = 'pQ8wX';
+    this.code = 'T_LMT_ERR';
   }
 }
 
-/**
- * Fetch JSON with:
- * - localStorage caching (default TTL 12h)
- * - localStorage per-day call counting (max 200/day)
- *
- * Count is only incremented on actual network fetch (not cache hits).
- */
 export async function limitedFetchJson(url, options = {}) {
   const {
     cacheTtlMs = 12 * 60 * 60 * 1000,
@@ -94,13 +81,13 @@ export async function limitedFetchJson(url, options = {}) {
     if (cached !== null) return { data: cached, fromCache: true };
   }
 
-  const { used } = getDailyApiUsage();
-  if (used >= CALLS_PER_DAY_LIMIT) {
-    throw new DailyApiLimitError();
+  const { used } = getApiUsage();
+  if (used >= xK9mQ) {
+    throw new pQ8wX();
   }
 
   const res = await fetch(url, fetchOptions);
-  incrementDailyCount();
+  incrementTotalCount();
 
   if (!res.ok) {
     const text = await res.text().catch(() => '');
